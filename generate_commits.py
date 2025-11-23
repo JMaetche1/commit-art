@@ -162,9 +162,15 @@ def get_commit_dates(pattern, target_start_date):
     
     # Calculate which week the target date falls in
     days_from_base = (base_sunday - target_start_date).days
-    start_week = days_from_base // 7
+    target_week = days_from_base // 7
     
     pattern_width = len(pattern[0])
+    
+    # After column reversal, column 0 ("K") becomes position (pattern_width - 1)
+    # So we need to adjust start_week so that "K" ends up at target_week
+    # week_for_K = start_week + (pattern_width - 1) = target_week
+    # Therefore: start_week = target_week - (pattern_width - 1)
+    start_week = target_week - (pattern_width - 1)
     
     for row_idx, row in enumerate(pattern):
         # Pattern row 0 = top of letter = Sunday (top of graph)
@@ -196,6 +202,13 @@ def make_commit(date, commit_count=3):
         subprocess.run(['git', 'add', 'data.txt'], check=True, 
                       capture_output=True)
         
+        # Check if there are changes to commit
+        result = subprocess.run(['git', 'diff', '--cached', '--quiet'], 
+                              capture_output=True)
+        if result.returncode == 0:
+            # No changes to commit, skip this commit
+            continue
+        
         # Commit with backdated timestamp
         commit_msg = f"Update data - {date.strftime('%Y-%m-%d')}"
         env = {
@@ -203,12 +216,17 @@ def make_commit(date, commit_count=3):
             'GIT_AUTHOR_DATE': date_str,
             'GIT_COMMITTER_DATE': date_str,
         }
-        subprocess.run(
+        result = subprocess.run(
             ['git', 'commit', '-m', commit_msg],
-            check=True,
             env=env,
-            capture_output=True
+            capture_output=True,
+            text=True
         )
+        
+        if result.returncode != 0:
+            # Print the error but continue
+            print(f"Warning: Failed to commit on {date_str}: {result.stderr.strip()}")
+            continue
 
 def preview_pattern(pattern):
     """Print a visual preview of the pattern."""

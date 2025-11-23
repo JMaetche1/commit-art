@@ -114,6 +114,7 @@ def get_commit_dates(pattern, start_week=0):
       - columns = weeks (0 = start_week, increasing to the right)
     start_week: Starting week position (0 = most recent week, increases going back in time)
     GitHub graph: Sunday at top, Saturday at bottom; oldest week on LEFT, newest on RIGHT
+    We want "K" (column 0) to appear on the LEFT (older dates)
     """
     base_sunday = get_most_recent_sunday()
     commit_dates = []
@@ -121,16 +122,22 @@ def get_commit_dates(pattern, start_week=0):
     # Reverse the pattern rows so Sunday (row 0) is at top
     reversed_pattern = list(reversed(pattern))
     
+    # Calculate total width to reverse column mapping
+    if pattern:
+        total_width = len(pattern[0])
+    else:
+        total_width = 0
+    
     for row_idx, row in enumerate(reversed_pattern):
         # row_idx is the day of week (0=Sunday at top, 6=Saturday at bottom)
         day_of_week = row_idx
         
-        # Don't reverse columns - GitHub graph goes left (oldest) to right (newest)
-        # So pattern columns map directly: left column = older week, right column = newer week
+        # Reverse columns so column 0 (K) maps to older weeks (left side of graph)
         for col_idx, pixel in enumerate(row):
             if pixel == 1:
-                # col_idx maps directly to week offset
-                week = start_week + col_idx
+                # Reverse: column 0 should be oldest (largest week number)
+                reversed_col = total_width - 1 - col_idx
+                week = start_week + reversed_col
                 date = date_from_grid_position(week, day_of_week, base_sunday)
                 commit_dates.append(date)
     
@@ -149,13 +156,6 @@ def make_commit(date, commit_count=3):
         subprocess.run(['git', 'add', 'data.txt'], check=True, 
                       capture_output=True)
         
-        # Check if there are changes to commit
-        result = subprocess.run(['git', 'diff', '--cached', '--quiet'], 
-                              capture_output=True)
-        if result.returncode == 0:
-            # No changes to commit, skip this commit
-            continue
-        
         # Commit with backdated timestamp
         commit_msg = f"Update data - {date.strftime('%Y-%m-%d')}"
         env = {
@@ -163,17 +163,12 @@ def make_commit(date, commit_count=3):
             'GIT_AUTHOR_DATE': date_str,
             'GIT_COMMITTER_DATE': date_str,
         }
-        result = subprocess.run(
+        subprocess.run(
             ['git', 'commit', '-m', commit_msg],
+            check=True,
             env=env,
-            capture_output=True,
-            text=True
+            capture_output=True
         )
-        
-        if result.returncode != 0:
-            # Print the error but continue
-            print(f"Warning: Failed to commit on {date_str}: {result.stderr}")
-            continue
 
 def preview_pattern(pattern):
     """Print a visual preview of the pattern."""
@@ -212,9 +207,9 @@ def main():
     preview_pattern(pattern)
     
     # Calculate commit dates
-    # Position: Start from week 5 to leave room and be visible
+    # Position: Start from week 40 to place "K" in December (left side)
     # The pattern will use all 7 days (rows) and span multiple weeks (columns)
-    commit_dates = get_commit_dates(pattern, start_week=5)
+    commit_dates = get_commit_dates(pattern, start_week=40)
     
     print(f"Generating {len(commit_dates)} days of commits...")
     print(f"Pattern will spell: {text}")

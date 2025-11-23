@@ -113,7 +113,7 @@ def get_commit_dates(pattern, start_week=0):
       - 7 rows = days of week (0=Sunday, 1=Monday, ..., 6=Saturday)
       - columns = weeks (0 = start_week, increasing to the right)
     start_week: Starting week position (0 = most recent week, increases going back in time)
-    GitHub graph: Sunday at top, Saturday at bottom; most recent week on RIGHT
+    GitHub graph: Sunday at top, Saturday at bottom; oldest week on LEFT, newest on RIGHT
     """
     base_sunday = get_most_recent_sunday()
     commit_dates = []
@@ -121,23 +121,16 @@ def get_commit_dates(pattern, start_week=0):
     # Reverse the pattern rows so Sunday (row 0) is at top
     reversed_pattern = list(reversed(pattern))
     
-    # Calculate total width to reverse columns (most recent week on right)
-    if pattern:
-        total_width = len(pattern[0])
-    else:
-        total_width = 0
-    
     for row_idx, row in enumerate(reversed_pattern):
         # row_idx is the day of week (0=Sunday at top, 6=Saturday at bottom)
         day_of_week = row_idx
         
-        # Reverse columns so most recent week appears on the right
-        for col_idx, pixel in enumerate(reversed(row)):
+        # Don't reverse columns - GitHub graph goes left (oldest) to right (newest)
+        # So pattern columns map directly: left column = older week, right column = newer week
+        for col_idx, pixel in enumerate(row):
             if pixel == 1:
-                # col_idx is reversed, so calculate original position
-                original_col = total_width - 1 - col_idx
-                # Most recent week should be on right, so we need to adjust
-                week = start_week + original_col
+                # col_idx maps directly to week offset
+                week = start_week + col_idx
                 date = date_from_grid_position(week, day_of_week, base_sunday)
                 commit_dates.append(date)
     
